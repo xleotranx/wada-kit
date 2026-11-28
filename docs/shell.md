@@ -136,7 +136,16 @@ in front (`Foreground`), hiding the window and bringing it back to the front
 lives; a plugin names its files after its ID; empty in tests) and web pages beside the
 native controls (`NewWebView`, a `shell.WebView` over a `mygo.WebView` of the window,
 which the plugin places with `Show`, loads, zooms, evaluates scripts in, captures and
-closes; `shell.ErrNoWebViews` in tests, where `kittest.Host.Web` makes fakes). A clicked notification
+closes; `shell.ErrNoWebViews` in tests, where `kittest.Host.Web` makes fakes). A page
+loads a local file (`LoadFile`) or goes to an address (`LoadURL`) as a page of its own,
+so sites that refuse to be framed still show. It moves through its history (`GoBack`,
+`GoForward`, `CanGoBack`, `CanGoForward`) and reports the address it shows (`URL`) and
+its `<title>` (`Title`, which the shell tracks and keeps off the window's own title).
+`OnChange` calls back, on any goroutine, after the page goes elsewhere, by a link or a
+redirect too, or renames itself; the plugin posts to the UI thread with `Scope.Post`
+and reads `URL` and `Title` there. The fake keeps a history of its own: `LoadURL`, the
+history buttons and `Navigate`, which stands for a link the page followed, move it at
+once and call the listeners before they return. A clicked notification
 brings the window to the front, then its ID is emitted on `shell.NoticeClicked`. The
 app's notifications are cleared when it becomes active. On macOS they need a
 packaged app (`mygo dev` or `mygo build`); under `go run` nothing is shown.

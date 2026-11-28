@@ -129,8 +129,30 @@ type WebView interface {
 	Show(c *ui.Context) ui.Element
 	// LoadFile shows a local HTML file; the page may load what sits beside it.
 	LoadFile(path string) error
+	// LoadURL navigates the page to url, an http(s) address or one of a
+	// scheme the app handles. A site may refuse to show in an iframe but
+	// shows here, as a page of its own. Errors are for a url that can't
+	// be loaded at all; whether the site answers comes later, as a change.
+	LoadURL(url string) error
 	// Reload loads the page again, skipping the cache.
 	Reload()
+	// GoBack and GoForward move through the page's history, as a browser's
+	// buttons do; CanGoBack and CanGoForward report whether there is a page
+	// to move to. Moving changes the page later, as LoadURL does.
+	GoBack()
+	GoForward()
+	CanGoBack() bool
+	CanGoForward() bool
+	// URL is the address of the page the view shows now, wherever the page
+	// itself went, as after a link or a redirect; empty before any load.
+	URL() string
+	// Title is the page's <title>; empty until the page names itself.
+	Title() string
+	// OnChange calls fn after the page went to another address or changed
+	// its title, whichever made it, until off is called or the page closes.
+	// fn may run on any goroutine and must not touch plugin state: post the
+	// change to the UI thread with Scope.Post and read URL and Title there.
+	OnChange(fn func()) (off func())
 	// SetZoom scales the page; 1 is 100%. Its layout is as wide as the
 	// room it shows in, divided by the zoom.
 	SetZoom(f float64)
