@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- `shell.WebView` navigates: `LoadURL`, `GoBack`, `GoForward`, `CanGoBack`,
+  `CanGoForward`, `URL`, `Title` and `OnChange`, over MyGo's `Page`. A page can show
+  any address as a page of its own instead of inside an iframe of a local file, so
+  sites that refuse framing load and the real address and title are known. The
+  shell tracks the title (MyGo only reports it) and keeps it off the window's.
+  `kittest.WebView` fakes a history (`History`, `At`, `URLs`, `PageTitle`,
+  `LoadURLErr`) and `Navigate` for a page that moves itself. Apps with their own
+  `shell.WebView` implementations must add the new methods.
+
 ### Changed
 
 - MyGo v0.7.4 → v0.10.0. The kit needed no code changes, but apps inherit 0.8–0.10's

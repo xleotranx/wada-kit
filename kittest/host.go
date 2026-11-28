@@ -5,6 +5,8 @@ package kittest
 
 import (
 	"context"
+	"path/filepath"
+	"slices"
 
 	"github.com/xleotranx/wada-kit/contract/shell"
 	"github.com/xleotranx/wada-kit/kernel"
@@ -87,17 +89,34 @@ func (h *Host) NewWebView() (shell.WebView, error) {
 	return v, nil
 }
 
-// WebView fakes a page: it records what the plugin loads, and its Eval and
-// Capture answer what a test sets before the plugin calls them. A test reads
-// its fields on the UI thread, after the plugin's work has come back.
+// WebView fakes a page: it records what the plugin loads, keeps a history
+// of the addresses it went to, and its Eval and Capture answer what a test
+// sets before the plugin calls them. A test reads its fields on the UI
+// thread, after the plugin's work has come back.
+//
+// LoadFile, LoadURL, GoBack and GoForward move the page at once and call
+// the OnChange listeners before they return, where a real page moves later;
+// Navigate moves it as a link or a redirect would.
 type WebView struct {
 	Loaded  []string // the files LoadFile was given, in order
+	URLs    []string // the addresses LoadURL was given, in order
 	Reloads int
 	Zoom    float64 // what SetZoom set last
 	Closed  bool
+	// History is every address the page went to, files as file:// URLs,
+	// and At the index of the one it shows; Back and Forward move At.
+	History []string
+	At      int
+	// PageTitle is what Title returns; moving clears it, Navigate sets it.
+	PageTitle string
+	// LoadURLErr, when set, is what LoadURL returns, going nowhere.
+	LoadURLErr error
 	// EvalFunc answers Eval, from the plugin's worker; nil returns nothing.
 	EvalFunc func(ctx context.Context, code string) (any, error)
 	PNG      []byte // what Capture returns
+
+	listeners map[int]func()
+	next      int
 }
 
 var _ shell.WebView = (*WebView)(nil)
@@ -105,11 +124,96 @@ var _ shell.WebView = (*WebView)(nil)
 // Show draws a plain box where the page would show.
 func (v *WebView) Show(c *ui.Context) ui.Element { return ui.Box(c).Label("Web page") }
 
-func (v *WebView) LoadFile(path string) error { v.Loaded = append(v.Loaded, path); return nil }
-func (v *WebView) Reload()                    { v.Reloads++ }
-func (v *WebView) SetZoom(f float64)          { v.Zoom = f }
-func (v *WebView) Capture() ([]byte, error)   { return v.PNG, nil }
-func (v *WebView) Close()                     { v.Closed = true }
+func (v *WebView) LoadFile(path string) error {
+	v.Loaded = append(v.Loaded, path)
+	v.Navigate("file://"+filepath.ToSlash(path), "")
+	return nil
+}
+
+func (v *WebView) LoadURL(url string) error {
+	if v.LoadURLErr != nil {
+		return v.LoadURLErr
+	}
+	v.URLs = append(v.URLs, url)
+	v.Navigate(url, "")
+	return nil
+}
+
+func (v *WebView) Reload()                  { v.Reloads++ }
+func (v *WebView) SetZoom(f float64)        { v.Zoom = f }
+func (v *WebView) Capture() ([]byte, error) { return v.PNG, nil }
+func (v *WebView) Close()                   { v.Closed = true; v.listeners = nil }
+
+func (v *WebView) CanGoBack() bool    { return v.At > 0 }
+func (v *WebView) CanGoForward() bool { return v.At < len(v.History)-1 }
+func (v *WebView) Title() string      { return v.PageTitle }
+
+func (v *WebView) GoBack() {
+	if v.CanGoBack() {
+		v.move(v.At - 1)
+	}
+}
+
+func (v *WebView) GoForward() {
+	if v.CanGoForward() {
+		v.move(v.At + 1)
+	}
+}
+
+// URL is the address in History the page shows; empty before any load.
+func (v *WebView) URL() string {
+	if v.At < 0 || v.At >= len(v.History) {
+		return ""
+	}
+	return v.History[v.At]
+}
+
+// Navigate takes the page to url with title, as a link the user followed
+// or a redirect would: it drops the history forward of the page, adds url
+// and calls the OnChange listeners.
+func (v *WebView) Navigate(url, title string) {
+	if len(v.History) > 0 {
+		v.History = v.History[:v.At+1]
+	}
+	v.History = append(v.History, url)
+	v.At = len(v.History) - 1
+	v.PageTitle = title
+	v.changed()
+}
+
+func (v *WebView) move(at int) {
+	v.At = at
+	v.PageTitle = ""
+	v.changed()
+}
+
+// OnChange calls fn each time the page moves until off is called or the
+// page closes. It calls fn on the goroutine that moved the page.
+func (v *WebView) OnChange(fn func()) (off func()) {
+	if v.Closed {
+		return func() {}
+	}
+	if v.listeners == nil {
+		v.listeners = map[int]func(){}
+	}
+	id := v.next
+	v.next++
+	v.listeners[id] = fn
+	return func() { delete(v.listeners, id) }
+}
+
+func (v *WebView) changed() {
+	ids := make([]int, 0, len(v.listeners))
+	for id := range v.listeners {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	for _, id := range ids {
+		if fn, ok := v.listeners[id]; ok {
+			fn()
+		}
+	}
+}
 
 func (v *WebView) Eval(ctx context.Context, code string) (any, error) {
 	if v.EvalFunc == nil {
