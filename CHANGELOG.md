@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.4.0 — 2026-11-28
 
 ### Added
 
@@ -10,8 +10,12 @@
   sites that refuse framing load and the real address and title are known. The
   shell tracks the title (MyGo only reports it) and keeps it off the window's.
   `kittest.WebView` fakes a history (`History`, `At`, `URLs`, `PageTitle`,
-  `LoadURLErr`) and `Navigate` for a page that moves itself. Apps with their own
-  `shell.WebView` implementations must add the new methods.
+  `LoadURLErr`) and `Navigate` for a page that moves itself.
+
+### Upgrading
+
+- Apps with their own `shell.WebView` implementations must add the new methods;
+  apps that only use `Host.NewWebView` need no changes.
 
 ### Changed
 
