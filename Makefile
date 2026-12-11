@@ -8,7 +8,7 @@ vet:
 	go tool mygo vet .
 
 lint:
-	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run
+	GOTOOLCHAIN=$$(go env GOVERSION) go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run
 
 test:
 	go test -race ./...

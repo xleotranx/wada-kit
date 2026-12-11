@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.4.1 — 2026-12-12
+
+### Changed
+
+- MyGo v0.10.0 → v0.11.1. The kit needed no code changes, and its Go API and
+  settings schema are unchanged. Apps inherit MyGo 0.11's behavior:
+  - Chosen rows in an unfocused `List`, `Table` or `Outline` render in
+    `SurfacePressed` gray rather than the accent, so accent-colored row text
+    should test `row.Emphasized()` / `ListState.Emphasized(c)` (or set
+    `ListState.KeepAccent` for lists whose keys another control takes).
+  - Chaining `Element.Key` after state-reading calls (`Local`, `Clicked`,
+    `Hovered`, `FocusBind`, `OnUnmount`, `ContextMenu`) or children panics in
+    `ui.Tester` and logs in apps.
+  - `Element.AutoFocus` takes optional `ui.FocusOptions`; Space activates
+    focused buttons on key up; disabled elements show their tooltips.
+- Indirect Go dependencies refreshed (`golang.org/x/crypto`, `golang.org/x/image`,
+  `golang.org/x/net`, `golang.org/x/sys`, `golang.org/x/text`), and pinned
+  `golangci-lint` bumped `v2.15.0` → `v2.16.0` (built with `GOVERSION`).
+
 ## v0.4.0 — 2026-11-28
 
 ### Added
