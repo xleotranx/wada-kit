@@ -60,33 +60,37 @@ func (k *Kernel) Inspect() []Diagnostic {
 		if p.ctx != nil {
 			d.Scopes = countScopes(p.ctx.s)
 		}
-		for name, topic := range k.topics {
-			for _, listener := range topic.listeners {
-				if listener.s.plugin == p {
-					d.Registrations = append(d.Registrations, Registration{Kind: "listener", Name: name})
-				}
-			}
+		out[i] = d
+	}
+
+	// Plugin indices are stable install positions. Walk each registry once
+	// and omit registrations owned by the host.
+	add := func(p *plugin, r Registration) {
+		if p != nil {
+			d := &out[p.index]
+			d.Registrations = append(d.Registrations, r)
 		}
-		for name, pipe := range k.pipes {
-			for _, stage := range pipe.stages {
-				if stage.s.plugin == p {
-					d.Registrations = append(d.Registrations, Registration{Kind: "transform", Name: name})
-				}
-			}
+	}
+	for name, topic := range k.topics {
+		for _, l := range topic.listeners {
+			add(l.s.plugin, Registration{Kind: "listener", Name: name})
 		}
-		for name, point := range k.points {
-			for _, entry := range point.entries {
-				if entry.s.plugin == p {
-					d.Registrations = append(d.Registrations, Registration{Kind: "contribution", Name: name, ID: entry.id})
-				}
-			}
+	}
+	for name, pipe := range k.pipes {
+		for _, stage := range pipe.stages {
+			add(stage.s.plugin, Registration{Kind: "transform", Name: name})
 		}
-		for name, service := range k.services {
-			if service.by == p {
-				d.Registrations = append(d.Registrations, Registration{Kind: "service", Name: name})
-			}
+	}
+	for name, point := range k.points {
+		for _, entry := range point.entries {
+			add(entry.s.plugin, Registration{Kind: "contribution", Name: name, ID: entry.id})
 		}
-		slices.SortFunc(d.Registrations, func(a, b Registration) int {
+	}
+	for name, service := range k.services {
+		add(service.by, Registration{Kind: "service", Name: name})
+	}
+	for i := range out {
+		slices.SortFunc(out[i].Registrations, func(a, b Registration) int {
 			if c := cmp.Compare(a.Kind, b.Kind); c != 0 {
 				return c
 			}
@@ -95,7 +99,6 @@ func (k *Kernel) Inspect() []Diagnostic {
 			}
 			return cmp.Compare(a.ID, b.ID)
 		})
-		out[i] = d
 	}
 	return out
 }

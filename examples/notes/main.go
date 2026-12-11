@@ -9,7 +9,6 @@
 package main
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/xleotranx/wada-kit/contract/settings"
@@ -40,6 +39,7 @@ type notes struct {
 	host   shell.Host
 	saved  *kernel.Setting[[]string]
 	newest *kernel.Setting[bool] // newest first
+	rows   ui.ListState
 	draft  string
 	focus  bool
 }
@@ -53,6 +53,7 @@ func (*notes) Manifest() kernel.Manifest {
 
 func (n *notes) Setup(c *kernel.Context) error {
 	n.ctx = c
+	n.rows.KeepOffset = true
 	n.host = kernel.Require(c, shell.HostKey)
 	n.saved = kernel.NewSetting(c, "list", []string{})
 	n.newest = kernel.NewSetting(c, "newest-first", true)
@@ -68,13 +69,7 @@ func (n *notes) Setup(c *kernel.Context) error {
 func (n *notes) page(c *ui.Context) {
 	pal := native.PaletteFor(c)
 	list := n.saved.Get()
-	order := make([]int, len(list)) // indexes into list, in the order shown
-	for i := range order {
-		order[i] = i
-	}
-	if n.newest.Get() {
-		slices.Reverse(order)
-	}
+	newest := n.newest.Get()
 	ui.Column(c).Fill().Padding(24).Gap(12).Children(func() {
 		box := native.TextBox(c, &n.draft, native.TextBoxOptions{}).FillWidth().
 			Label("New note").Placeholder("Write a note and press Return")
@@ -86,12 +81,35 @@ func (n *notes) page(c *ui.Context) {
 		if len(list) == 0 {
 			ui.Text(c, "No notes yet.").FontSize(13).TextColor(pal.Muted)
 		}
-		for _, i := range order {
-			c.Key(i) // a note keeps its key wherever it shows
-			ui.Box(c).FillWidth().Padding(10, 12).Radius(8).Background(pal.Raised).Children(func() {
-				ui.Text(c, list[i]).FontSize(14).TextColor(pal.Text)
-			})
+		raised, text := pal.Raised, pal.Text
+		// Building a short list directly costs less than virtualizing it.
+		if len(list) <= 12 {
+			for row := range list {
+				i := noteIndex(row, len(list), newest)
+				c.Key(i)
+				noteRow(c, list[i], raised, text)
+			}
+			return
 		}
+		c.Key("notes")
+		ui.List(c, &n.rows, len(list)).Fill().Gap(12).
+			ItemKey(func(row int) any { return noteIndex(row, len(list), newest) }).
+			Rows(func(row ui.ListRow) {
+				noteRow(row.Context, list[noteIndex(row.Index, len(list), newest)], raised, text)
+			})
+	})
+}
+
+func noteIndex(row, count int, newest bool) int {
+	if newest {
+		return count - 1 - row
+	}
+	return row
+}
+
+func noteRow(c *ui.Context, note string, raised, text ui.Color) {
+	ui.Box(c).FillWidth().Padding(10, 12).Radius(8).Background(raised).Children(func() {
+		ui.Text(c, note).FontSize(14).TextColor(text)
 	})
 }
 

@@ -102,11 +102,14 @@ func NewTopic[T any](name string) Topic[T] {
 }
 func (t Topic[T]) Name() string { return t.name }
 
-type topic struct{ listeners []*listener }
+type topic struct {
+	listeners []*listener
+	emitting  int // nested Emit calls still iterating this topic
+}
 
 type listener struct {
 	s    *scope
-	call func(any)
+	call any // func(T) for this topic
 	off  bool
 }
 
@@ -121,13 +124,7 @@ func On[T any](o Owner, t Topic[T], fn func(T)) (off func()) {
 		tp = &topic{}
 		s.k.topics[t.name] = tp
 	}
-	l := &listener{s: s, call: func(v any) {
-		var value T
-		if v != nil { // A nil interface payload has no dynamic type to assert.
-			value = v.(T)
-		}
-		fn(value)
-	}}
+	l := &listener{s: s, call: fn}
 	tp.listeners = append(tp.listeners, l)
 	var d *disposer
 	off = func() {
@@ -136,8 +133,17 @@ func On[T any](o Owner, t Topic[T], fn func(T)) (off func()) {
 		}
 		l.off = true
 		s.drop(d)
-		// Copy on write: an Emit in progress keeps iterating its own slice.
-		tp.listeners = slices.DeleteFunc(slices.Clone(tp.listeners), func(x *listener) bool { return x == l })
+		// Only an in-progress emission needs the old slice.
+		if tp.emitting > 0 {
+			tp.listeners = slices.Clone(tp.listeners)
+		}
+		// Scope disposal unwinds subscriptions newest first.
+		for i, candidate := range slices.Backward(tp.listeners) {
+			if candidate == l {
+				tp.listeners = slices.Delete(tp.listeners, i, i+1)
+				break
+			}
+		}
 		if len(tp.listeners) == 0 && s.k.topics[t.name] == tp {
 			delete(s.k.topics, t.name)
 		}
@@ -160,9 +166,11 @@ func Emit[T any](o Owner, t Topic[T], v T) {
 	if tp == nil {
 		return
 	}
+	tp.emitting++
+	defer func() { tp.emitting-- }()
 	for _, l := range tp.listeners {
 		if !l.off && l.s.alive {
-			k.call(l.s.plugin, func() { l.call(v) })
+			k.call(l.s.plugin, func() { l.call.(func(T))(v) })
 		}
 	}
 }

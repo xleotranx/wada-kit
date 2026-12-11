@@ -40,3 +40,39 @@ func checkEventPayloads[T any](t *testing.T, values []T) {
 	}
 	closeClean(t, h)
 }
+
+func TestNestedEmitPreservesOuterListeners(t *testing.T) {
+	h := kerneltest.New(t)
+	var calls []string
+	var off func()
+	kernel.On(h, ping, func(v string) {
+		if v == "outer" {
+			kernel.Emit(h, ping, "inner")
+			off()
+			kernel.On(h, ping, func(string) { calls = append(calls, "late") })
+		}
+	})
+	off = kernel.On(h, ping, func(v string) { calls = append(calls, "removed "+v) })
+	kernel.On(h, ping, func(v string) { calls = append(calls, "last "+v) })
+	kernel.Emit(h, ping, "outer")
+	kernel.Emit(h, ping, "next")
+	want := []string{"removed inner", "last inner", "last outer", "last next", "late"}
+	if !reflect.DeepEqual(calls, want) {
+		t.Fatalf("got %v, want %v", calls, want)
+	}
+}
+
+func TestEmitAllocations(t *testing.T) {
+	h := kerneltest.New(t)
+	calls := 0
+	for range 32 {
+		kernel.On(h, ping, func(string) { calls++ })
+	}
+	allocs := testing.AllocsPerRun(100, func() { kernel.Emit(h, ping, "changed") })
+	if calls != 101*32 {
+		t.Fatalf("got %d deliveries including warmup", calls)
+	}
+	if allocs != 0 {
+		t.Fatalf("dispatch allocated %v times per event", allocs)
+	}
+}

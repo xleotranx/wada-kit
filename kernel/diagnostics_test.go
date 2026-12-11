@@ -65,3 +65,16 @@ func TestDiagnosticsRetainPanicStacks(t *testing.T) {
 		t.Fatalf("missing panic details: %+v", got)
 	}
 }
+
+func TestInspectGroupsSharedTopicByOwner(t *testing.T) {
+	a, b := plug("a", nil), plug("b", nil)
+	h := kerneltest.New(t, a.New, b.New)
+	kernel.On(h, ping, func(string) {})
+	kernel.On(b.ctx, ping, func(string) {})
+	kernel.On(a.ctx, ping, func(string) {})
+	kernel.On(b.ctx, ping, func(string) {})
+	all := h.Inspect()
+	if len(all[0].Registrations) != 1 || len(all[1].Registrations) != 2 {
+		t.Fatalf("registrations by owner: a=%v b=%v", all[0].Registrations, all[1].Registrations)
+	}
+}
