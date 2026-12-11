@@ -52,7 +52,9 @@ walks through a tested two-plugin example.
 
 `Emit` delivers payloads synchronously in subscription order, including nil
 interface payloads (for example, `nil` on a `Topic[error]`). A typed nil pointer
-held in an interface keeps its dynamic type.
+held in an interface keeps its dynamic type. Services, point entries and
+pipeline stages also preserve nil interface values. A registered nil service
+returns `(nil, true)` from `Use`.
 
 ## Manifest
 
@@ -119,7 +121,9 @@ Install ──► Disabled ──Enable──► (requirements met?) ──no─
    disposed contexts, including during a later activation of the same plugin.
 5. **Disable** disposes, newest first, every active plugin that requires a key the
    target provides (they become Blocked), then the target. Its settings stay.
-6. **Enable** sets the plugin up, then retries Blocked plugins. Enabling a second
+6. **Enable** sets the plugin up, then retries Blocked plugins. If called
+   during a provider's Setup, a new dependent stays Blocked until that provider
+   completes Setup successfully. Enabling a second
    provider of an active key returns an error and changes nothing; if two providers
    are enabled at Start, the later one in install order is Failed. Switching between
    two providers of a key is `Disable` of one, then `Enable` of the other.

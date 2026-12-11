@@ -533,7 +533,9 @@ func (k *Kernel) conflict(p *plugin) *conflict {
 func (k *Kernel) missing(p *plugin) []string {
 	var out []string
 	for _, r := range p.m.Requires {
-		if k.services[r.Name()] == nil {
+		// A nested Enable may run while a provider is still setting up
+		// or unwinding. Only a committed activation can satisfy a new dependency.
+		if s := k.services[r.Name()]; s == nil || s.by.state != Active || s.by.disposing {
 			out = append(out, r.Name())
 		}
 	}

@@ -1122,3 +1122,66 @@ func TestRestartsCountOnlyWithinTheWindow(t *testing.T) {
 	}
 	closeClean(t, h)
 }
+
+func TestNestedEnableWaitsForProviderSetup(t *testing.T) {
+	provider := backend("provider")
+	var got agent
+	dependent := consumer("dependent", &got)
+	provider.m.DefaultOff, dependent.m.DefaultOff = true, true
+	var h *kerneltest.Harness
+	fail := true
+	setup := provider.setup
+	provider.setup = func(c *kernel.Context) error {
+		if err := setup(c); err != nil {
+			return err
+		}
+		if err := h.Enable("dependent"); err != nil {
+			return err
+		}
+		if got != nil {
+			t.Fatal("consumer started before provider setup finished")
+		}
+		if fail {
+			return errors.New("setup failed")
+		}
+		return nil
+	}
+	h = kerneltest.New(t, provider.New, dependent.New)
+	if err := h.Enable("provider"); err == nil || got != nil || state(t, h, "dependent").State != kernel.Blocked {
+		t.Fatal("failed provider left consumer running")
+	}
+	fail = false
+	if err := h.Enable("provider"); err != nil || got == nil || state(t, h, "dependent").State != kernel.Active {
+		t.Fatalf("consumer failed to recover: %v", err)
+	}
+}
+
+func TestRegistryNilInterfaces(t *testing.T) {
+	p := plug("provider", func(c *kernel.Context) error { return kernel.Provide(c, agentKey, nil) })
+	p.m.Provides = []kernel.Named{agentKey}
+	h := kerneltest.New(t, p.New)
+	if v, ok := kernel.Use(h, agentKey); !ok || v != nil {
+		t.Fatalf("nil service: %v, %v", v, ok)
+	}
+	point := kernel.NewPoint[any]("test.nil.point")
+	if err := kernel.Contribute(h, point, "app.nil", 0, nil); err != nil {
+		t.Fatal(err)
+	}
+	if items := kernel.Items(h, point); len(items) != 1 || items[0].Value != nil {
+		t.Fatalf("items: %v", items)
+	}
+	pipe := kernel.NewPipeline[error]("test.nil.pipe")
+	calls := 0
+	for i := range 2 {
+		kernel.Transform(h, pipe, i, func(v error) (error, func(), error) {
+			if v != nil {
+				t.Fatalf("unexpected value: %v", v)
+			}
+			calls++
+			return nil, nil, nil
+		})
+	}
+	if v, _, err := kernel.Run(h, pipe, nil); err != nil || v != nil || calls != 2 {
+		t.Fatalf("run: %v, %v, calls %d", v, err, calls)
+	}
+}

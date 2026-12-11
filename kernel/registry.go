@@ -25,6 +25,16 @@ func declare[T any](kind, name string) {
 	}
 }
 
+// A nil interface loses its dynamic type when stored as any. Declarations
+// guarantee the type of every non-nil registry value.
+func registryValue[T any](v any) T {
+	if v == nil {
+		var zero T
+		return zero
+	}
+	return v.(T)
+}
+
 // ---- Services
 
 // Key names a capability with exactly one provider.
@@ -88,7 +98,7 @@ func Use[T any](o Owner, k Key[T]) (T, bool) {
 		var zero T
 		return zero, false
 	}
-	return s.value.(T), true
+	return registryValue[T](s.value), true
 }
 
 // ---- Events
@@ -213,7 +223,7 @@ func Transform[T any](o Owner, p Pipeline[T], order int, fn func(T) (T, func(), 
 		s.k.pipes[p.name] = pl
 	}
 	pl.seq++
-	st := &stage{s: s, order: order, seq: pl.seq, fn: func(v any) (any, func(), error) { return fn(v.(T)) }}
+	st := &stage{s: s, order: order, seq: pl.seq, fn: func(v any) (any, func(), error) { return fn(registryValue[T](v)) }}
 	stages := append(slices.Clone(pl.stages), st)
 	slices.SortStableFunc(stages, func(a, b *stage) int {
 		if a.order != b.order {
@@ -274,7 +284,7 @@ func Run[T any](o Owner, p Pipeline[T], v T) (T, func(), error) {
 				commits = append(commits, pending{st.s, done})
 			}
 		}
-		v, _ = cur.(T)
+		v = registryValue[T](cur)
 	}
 	committed := false
 	return v, func() {
@@ -412,7 +422,7 @@ func Items[T any](o Owner, p Point[T]) []Entry[T] {
 		})
 		items := make([]Entry[T], len(sorted))
 		for i, e := range sorted {
-			items[i] = Entry[T]{ID: e.id, Plugin: e.s.plugin.id(), Order: e.order, Value: e.value.(T), s: e.s}
+			items[i] = Entry[T]{ID: e.id, Plugin: e.s.plugin.id(), Order: e.order, Value: registryValue[T](e.value), s: e.s}
 		}
 		pt.cache = items
 	}
