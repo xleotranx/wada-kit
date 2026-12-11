@@ -12,10 +12,10 @@ import (
 
 	"github.com/xleotranx/wada-kit/contract/shell"
 	"github.com/xleotranx/wada-kit/kernel"
+	"github.com/xleotranx/wada-kit/native"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
-	"github.com/oneo-me/onevra/source/components"
 )
 
 // App describes the app Run opens.
@@ -131,7 +131,7 @@ func Run(app App, plugins ...kernel.Factory) {
 			storeErr = err
 		}
 		if storeErr != nil {
-			s.host.Toast(ui.Toast{Title: "Settings won't be saved", Description: storeErr.Error(), Type: components.ToastError})
+			s.host.Toast(ui.Toast{Title: "Settings won't be saved", Description: storeErr.Error(), Type: native.ToastError})
 		}
 		closed := false
 		shutdown := func() {

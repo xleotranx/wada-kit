@@ -38,7 +38,7 @@ shell.Run(shell.App{Name: "Notes", Folder: "notes", Env: "NOTES", Width: 900, He
 	newNotes, inspector.New, settings.New)
 ```
 
-Requires the Go version in `go.mod`. The desktop packages use MyGo and Onevra;
+Requires the Go version in `go.mod`. The desktop packages use MyGo;
 `kernel` uses only the standard library. Native checks run on macOS.
 
 The repository is public. Normal Go module downloads need no GitHub credentials,
@@ -47,7 +47,7 @@ deploy keys, or `GOPRIVATE` configuration.
 Add the kit to your app:
 
 ```sh
-go get github.com/xleotranx/wada-kit@v0.4.1
+go get github.com/xleotranx/wada-kit@v0.5.0
 ```
 
 An app owns its `main.go`, plugins, contracts, packaging configuration, bundle
@@ -56,7 +56,7 @@ and environment variables are separate. Use `examples/notes` as a small referenc
 `go run ./examples/notes` runs it from a kit checkout.
 
 The supported dependency combination is pinned in `go.mod`. Apps that also depend
-on MyGo or Onevra should test the versions Go selects in their own module graph.
+on MyGo should test the versions Go selects in their own module graph.
 The shell opens one main window; the palette's clear-window setting is process-wide.
 
 ## Develop with an app

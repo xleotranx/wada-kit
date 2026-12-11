@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.5.0 — 2026-12-12
+
+### Removed
+
+- Dropped the `github.com/oneo-me/onevra/source` dependency. The kit now depends
+  only on `github.com/egoist/mygo` (plus `kernel`'s standard-library core).
+
+### Added
+
+- `native` now provides the warm theme (`LightTheme`, `DarkTheme`, `Theme`,
+  `ApplyTheme`) and core UI controls directly on MyGo (`Button`, `ButtonVariant`,
+  `ButtonPrimary`, `ButtonSecondary`, `ButtonGhost`, `Checkbox`, `Switch`,
+  `SwitchOptions`, `TextBox`, `TextBoxOptions`, `Popover`, `DialogPanel`,
+  `DialogOptions`, `Toasts`, `ToastOptions`, `ToastPlacement`, `ToastInfo`,
+  `ToastSuccess`, `ToastWarning`, `ToastError`), keeping the settings schema and
+  color palette unchanged.
+- `THIRD_PARTY_NOTICES.md` documenting the Lucide SVG icons embedded for toast
+  and settings icons.
+
 ## v0.4.1 — 2026-12-12
 
 ### Changed

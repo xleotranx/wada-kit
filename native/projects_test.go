@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/oneo-me/onevra/source/theme"
 )
 
 // TestProjectLabelsAreReadable keeps every project's label legible on its
@@ -14,7 +13,7 @@ func TestProjectLabelsAreReadable(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		var p Palette
 		ui.NewTester(func(c *ui.Context) {
-			c.SetTheme(theme.Palette(dark))
+			c.SetTheme(Theme(dark))
 			p = PaletteFor(c)
 		}, 100, 100).Frame()
 		want := projectsLight
@@ -56,7 +55,7 @@ func TestGlassLetsTheMaterialThrough(t *testing.T) {
 	for _, shows := range []bool{false, true} {
 		var p Palette
 		tr := ui.NewTester(func(c *ui.Context) {
-			c.SetTheme(theme.Palette(false))
+			c.SetTheme(Theme(false))
 			p = PaletteFor(c)
 		}, 100, 100)
 		tr.SetVibrancy(shows)
@@ -80,7 +79,7 @@ func TestClearWindowTintsTheDesktop(t *testing.T) {
 	defer SetClearWindow(false)
 	var p Palette
 	ui.NewTester(func(c *ui.Context) {
-		c.SetTheme(theme.Palette(true))
+		c.SetTheme(Theme(true))
 		p = PaletteFor(c)
 	}, 100, 100).Frame()
 	if p.StripBg.A == 0 || p.StripBg.A == 255 || p.PanelBg.A == 255 {

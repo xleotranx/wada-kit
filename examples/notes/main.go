@@ -21,7 +21,6 @@ import (
 	kitshell "github.com/xleotranx/wada-kit/shell"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/oneo-me/onevra/source/components"
 )
 
 func main() {
@@ -77,7 +76,7 @@ func (n *notes) page(c *ui.Context) {
 		slices.Reverse(order)
 	}
 	ui.Column(c).Fill().Padding(24).Gap(12).Children(func() {
-		box := components.TextBox(c, &n.draft, components.TextBoxOptions{}).FillWidth().
+		box := native.TextBox(c, &n.draft, native.TextBoxOptions{}).FillWidth().
 			Label("New note").Placeholder("Write a note and press Return")
 		box.OnSubmit(n.add)
 		if n.focus {
@@ -111,7 +110,7 @@ func (n *notes) settings(c *ui.Context) {
 	value := on
 	ui.Row(c).FillWidth().AlignItems(ui.Center).Gap(16).Children(func() {
 		ui.Text(c, "Newest first").FontSize(13.5).TextColor(pal.Text).Grow(1)
-		components.Switch(c, &value, "Newest first", components.SwitchOptions{HideLabel: true})
+		native.Switch(c, &value, "Newest first", native.SwitchOptions{HideLabel: true})
 	})
 	if value != on { // a frame changes nothing; the change goes after it
 		n.ctx.Post(func() { n.newest.Set(value) })

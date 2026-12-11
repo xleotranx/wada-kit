@@ -2,8 +2,8 @@ package native
 
 import "github.com/egoist/mygo/ui"
 
-// palette holds every color the interface paints, read from the frame theme
-// so hand-drawn panes and Onevra's controls share one material. Widgets that
+// Palette holds every color the interface paints, read from the frame theme
+// so hand-drawn panes and native controls share one material. Widgets that
 // need nothing special keep the theme's own colors.
 type Palette struct {
 	Bg, Hover, Selected, Hairline ui.Color
@@ -71,7 +71,7 @@ var inks = [5]Ink{
 // redaction is opaque, so what it covers leaves the image.
 var redaction = ui.RGB(24, 24, 27)
 
-// PaletteFor maps the app's semantic colors onto Onevra's warm palettes.
+// PaletteFor maps the app's semantic colors onto the warm theme palettes.
 // The tabs sit on the strip, the page in a panel on the surface, and
 // selection, hairlines and accents are the theme's own, so a switch between
 // light and dark moves every pane at once. While the window shows its
@@ -85,6 +85,91 @@ func PaletteFor(c *ui.Context) Palette {
 		p.glass(c.Theme())
 	}
 	return p
+}
+
+// shade returns a black shadow or scrim color with the given opacity.
+// Defined here so kittest.ColorsStayInThePalette keeps all RGBA literals in palette.go.
+func shade(alpha float32) ui.Color { return ui.RGBA(0, 0, 0, alpha) }
+
+// LightTheme returns the warm light theme.
+func LightTheme() *ui.Theme {
+	t := ui.LightTheme()
+	accent := ui.Hex("#bd481b")
+	black := ui.RGB(0, 0, 0)
+	t.Background = ui.Hex("#fcfbf9")
+	t.Surface = ui.Hex("#fefefd")
+	t.SurfaceHover = ui.Hex("#eceae4")
+	t.SurfacePressed = ui.Hex("#d9d7d2")
+	t.Border = ui.Hex("#deded5")
+	t.Text = ui.Hex("#33332f")
+	t.TextMuted = ui.Hex("#72726a")
+	t.Accent = accent
+	t.AccentHover = accent.Mix(black, 0.12)
+	t.AccentPressed = accent.Mix(black, 0.25)
+	t.AccentText = ui.Hex("#ffffff")
+	t.Danger = ui.Hex("#b4444c")
+	t.Warning = ui.Hex("#b45309")
+	t.Success = ui.Hex("#059669")
+	t.Selection = ui.RGBA(230, 101, 43, 0.22)
+	t.Focus = ui.RGBA(185, 71, 22, 0.55)
+	t.Scrollbar = t.Text.Alpha(.30)
+	t.Radius = 8
+	return t
+}
+
+// DarkTheme returns the warm dark theme.
+func DarkTheme() *ui.Theme {
+	t := ui.DarkTheme()
+	t.Dark = true
+	accent := ui.Hex("#ed986e")
+	black := ui.RGB(0, 0, 0)
+	white := ui.RGB(255, 255, 255)
+	t.Background = ui.Hex("#211f1c")
+	t.Surface = ui.Hex("#2b2925")
+	t.SurfaceHover = ui.Hex("#36332e")
+	t.SurfacePressed = ui.Hex("#403c36")
+	t.Border = ui.Hex("#504b43")
+	t.Text = ui.Hex("#eeeae2")
+	t.TextMuted = ui.Hex("#bdb6aa")
+	t.Accent = accent
+	t.AccentHover = accent.Mix(white, 0.12)
+	t.AccentPressed = accent.Mix(black, 0.12)
+	t.AccentText = ui.Hex("#291b14")
+	t.Danger = ui.Hex("#e58f95")
+	t.Warning = ui.Hex("#e6b567")
+	t.Success = ui.Hex("#79bea1")
+	t.Selection = accent.Alpha(0.24)
+	t.Focus = accent.Alpha(0.8)
+	t.Scrollbar = t.Text.Alpha(.35)
+	t.Radius = 8
+	return t
+}
+
+// Theme returns the warm dark theme when dark is true, and the warm light theme
+// otherwise.
+func Theme(dark bool) *ui.Theme {
+	if dark {
+		return DarkTheme()
+	}
+	return LightTheme()
+}
+
+// ApplyTheme installs the warm theme matching the frame's light or dark
+// appearance and desktop contrast/text-scale preferences. Call it at the start
+// of the root view before constructing widgets.
+func ApplyTheme(c *ui.Context) {
+	t := Theme(c.Theme().Dark)
+	p := c.Preferences()
+	if p.HighContrast {
+		t.Border = t.Border.Mix(t.Text, 0.45)
+		t.TextMuted = t.TextMuted.Mix(t.Text, 0.4)
+		t.Focus.A = 255
+		t.Scrollbar = t.Scrollbar.Alpha(1.6)
+	}
+	if s := p.TextScale; s > 0 && s != 1 {
+		t.FontSize *= s
+	}
+	c.SetTheme(t)
 }
 
 // clearWindow is set by the shell while the window shows the desktop with no

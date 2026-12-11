@@ -12,7 +12,7 @@ plugins, storage, backends, credentials, branding and packaging. A change needed
 one app enters the kit only when it is a general host capability.
 
 One module versions the packages together. The desktop API exposes MyGo types;
-compatibility includes the tested MyGo and Onevra versions in `go.mod`. Each app
+compatibility includes the tested MyGo version in `go.mod`. Each app
 must validate the versions selected by its own module graph. The current shell
 supports one main window. Its clear-window palette state is process-wide.
 
@@ -51,7 +51,7 @@ lifetime vet, import lint, race/no-cgo tests and build. Generation and its
 safety/identity tests use Bash and standard Unix tools. This checks exported APIs
 and the documented new-app workflow.
 
-For a published release, `scripts/check-consumer.sh v0.4.1` instead downloads and
+For a published release, `scripts/check-consumer.sh v0.5.0` instead downloads and
 tests that tag with no replacement. The public module needs no GitHub credentials
 or `GOPRIVATE` configuration.
 

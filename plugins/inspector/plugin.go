@@ -12,7 +12,6 @@ import (
 	"github.com/xleotranx/wada-kit/native"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/oneo-me/onevra/source/components"
 )
 
 const pageID = "inspector.page"
@@ -41,7 +40,7 @@ func (p *Plugin) Setup(c *kernel.Context) error {
 	kernel.Contribute(c, shell.Pages, pageID, 200, shell.Page{Title: func() string { return "Plugin diagnostics" }, Render: p.view})
 	kernel.Contribute(c, kernel.Commands, "inspector.open", 0, kernel.Command{Title: "Plugin diagnostics", Menu: "View", Run: open})
 	kernel.Contribute(c, settings.Sections, "inspector.settings", 1100, settings.Section{Title: "Diagnostics", Render: func(c *ui.Context) {
-		components.Button(c, "Open plugin diagnostics", components.ButtonSecondary).OnClick(open)
+		native.Button(c, "Open plugin diagnostics", native.ButtonSecondary).OnClick(open)
 	}})
 	return nil
 }
@@ -54,7 +53,7 @@ func (p *Plugin) view(c *ui.Context) {
 			ui.Row(c).FillWidth().AlignItems(ui.Center).Children(func() {
 				ui.Text(c, "Plugin diagnostics").FontSize(22).FontWeight(600).TextColor(pal.Text)
 				ui.Spacer(c)
-				components.Button(c, "Done", components.ButtonSecondary).OnClick(func() { p.host.ShowPage(settings.PageID) })
+				native.Button(c, "Done", native.ButtonSecondary).OnClick(func() { p.host.ShowPage(settings.PageID) })
 			})
 			ui.Text(c, "Live dependencies and resources. Counts include cancelled workers until they exit.").FontSize(12).TextColor(pal.Muted)
 			for _, d := range all {
@@ -67,7 +66,7 @@ func (p *Plugin) view(c *ui.Context) {
 							ui.Text(c, fmt.Sprintf("%d scopes · %d workers · %d registrations", d.Scopes, d.Workers, len(d.Registrations))).FontSize(12).TextColor(pal.Muted)
 							ui.Text(c, timeLine(d)).FontSize(12).TextColor(pal.Muted)
 						})
-						components.Button(c, "Inspect "+id, components.ButtonSecondary).OnClick(func() { p.expanded[id] = !p.expanded[id] })
+						native.Button(c, "Inspect "+id, native.ButtonSecondary).OnClick(func() { p.expanded[id] = !p.expanded[id] })
 					})
 					if p.expanded[id] {
 						p.details(c, pal, d)

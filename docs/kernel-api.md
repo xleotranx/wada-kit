@@ -24,8 +24,8 @@ Import rules, enforced by depguard in the kit's and the app's `.golangci.yml`:
 
 - `kernel` imports only the standard library.
 - `contract/*` imports `kernel`, other contracts and MyGo `ui`.
-- `shell` imports `kernel`, `contract/*`, `native`, MyGo and Onevra; never a plugin.
-- A plugin imports `kernel`, `contract/*`, `native`, MyGo and Onevra; never another
+- `shell` imports `kernel`, `contract/*`, `native` and MyGo; never a plugin.
+- A plugin imports `kernel`, `contract/*`, `native` and MyGo; never another
   plugin and never `shell`.
 - Only an app's main imports plugin packages and `shell`.
 - Nothing in the kit imports an app.

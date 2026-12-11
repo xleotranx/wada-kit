@@ -17,8 +17,6 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
-	"github.com/oneo-me/onevra/source/components"
-	"github.com/oneo-me/onevra/source/theme"
 )
 
 // Options configures a Shell. Post and Store are passed to the kernel.
@@ -152,9 +150,9 @@ func (s *Shell) pluginsChanged(all []kernel.Status) {
 		if now != working && now != s.failed[st.Manifest.ID] {
 			log.Printf("plugin %s failed: %v", st.Manifest.ID, st.Err)
 			toast := ui.Toast{Title: st.Manifest.Title + " stopped working", Description: st.Err.Error(),
-				Type: components.ToastError}
+				Type: native.ToastError}
 			if now == restarting {
-				toast.Title, toast.Type = st.Manifest.Title+" restarted after an error", components.ToastWarning
+				toast.Title, toast.Type = st.Manifest.Title+" restarted after an error", native.ToastWarning
 			}
 			s.host.Toast(toast)
 		}
@@ -173,7 +171,7 @@ const (
 // Strip views, or the page's title when there are none, then the TitleBar
 // items at its end.
 func (s *Shell) View(c *ui.Context) {
-	theme.Apply(c)
+	native.ApplyTheme(c)
 	h := s.host
 	h.services = c.Services()
 	for _, t := range h.toasts {
@@ -221,7 +219,7 @@ func (s *Shell) View(c *ui.Context) {
 		})
 	})
 	s.render(c, kernel.Items(s.Kernel, shell.Overlays))
-	components.Toasts(c, components.ToastOptions{Placement: components.ToastTopEnd, Inset: headerH})
+	native.Toasts(c, native.ToastOptions{Placement: native.ToastTopEnd, Inset: headerH})
 }
 
 func (s *Shell) pageTitle(c *ui.Context, p native.Palette, page kernel.Entry[shell.Page], ok bool) {
@@ -376,7 +374,7 @@ func (s *Shell) bindGlobals() {
 		if err != nil {
 			s.refused[keys] = true
 			s.host.Toast(ui.Toast{Title: "The shortcut for " + strings.TrimSuffix(title, "…") + " is not free",
-				Description: keys + " does nothing outside this window: " + err.Error(), Type: components.ToastWarning})
+				Description: keys + " does nothing outside this window: " + err.Error(), Type: native.ToastWarning})
 			continue
 		}
 		s.globals[keys] = true

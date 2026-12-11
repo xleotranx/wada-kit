@@ -11,9 +11,6 @@ import (
 	"github.com/xleotranx/wada-kit/native"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/oneo-me/onevra/source/components"
-	"github.com/oneo-me/onevra/source/icons/lucide"
-	"github.com/oneo-me/onevra/source/theme"
 )
 
 // Plugin is the settings page.
@@ -109,13 +106,13 @@ func (p *Plugin) view(c *ui.Context) {
 func (p *Plugin) appearance(c *ui.Context) {
 	pal := native.PaletteFor(c)
 	current := p.host.Appearance()
-	light, dark := native.PaletteOf(theme.Palette(false)), native.PaletteOf(theme.Palette(true))
+	light, dark := native.PaletteOf(native.Theme(false)), native.PaletteOf(native.Theme(true))
 	ui.Text(c, "Color theme").FontSize(14).FontWeight(500).TextColor(pal.Text)
 	ui.Row(c).FillWidth().Gap(12).Children(func() {
 		for _, mode := range []struct {
 			id, label string
 			icon      *ui.SVG
-		}{{"system", "System", lucide.Monitor()}, {"light", "Light", lucide.Sun()}, {"dark", "Dark", lucide.Moon()}} {
+		}{{"system", "System", iconMonitor()}, {"light", "Light", iconSun()}, {"dark", "Dark", iconMoon()}} {
 			c.Key(mode.id)
 			chosen := current == mode.id
 			button := ui.ButtonBase(c).Label(mode.label).Width(0).Grow(1).Radius(10).Padding(6).Gap(8).
@@ -142,7 +139,7 @@ func (p *Plugin) appearance(c *ui.Context) {
 					ui.Icon(c, mode.icon).FontSize(13).TextColor(pal.Muted)
 					ui.Text(c, mode.label).FontSize(13).FontWeight(500).TextColor(pal.Text)
 					if chosen {
-						ui.Icon(c, lucide.Check()).FontSize(13).TextColor(pal.Orange)
+						ui.Icon(c, iconCheck()).FontSize(13).TextColor(pal.Orange)
 					}
 				})
 			})
@@ -229,7 +226,7 @@ func (p *Plugin) pluginGroup(c *ui.Context, title string, plugins []kernel.Statu
 					label = "Turn on"
 				}
 				enabled := on
-				components.Switch(c, &enabled, label+" "+st.Manifest.Title, components.SwitchOptions{HideLabel: true})
+				native.Switch(c, &enabled, label+" "+st.Manifest.Title, native.SwitchOptions{HideLabel: true})
 				if enabled != on {
 					p.ctx.Post(func() {
 						var err error
@@ -239,7 +236,7 @@ func (p *Plugin) pluginGroup(c *ui.Context, title string, plugins []kernel.Statu
 							err = p.host.Enable(st.Manifest.ID)
 						}
 						if err != nil {
-							p.host.Toast(ui.Toast{Title: st.Manifest.Title + " did not change", Description: err.Error(), Type: components.ToastError})
+							p.host.Toast(ui.Toast{Title: st.Manifest.Title + " did not change", Description: err.Error(), Type: native.ToastError})
 						}
 					})
 				}
