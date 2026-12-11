@@ -40,8 +40,7 @@ func (p *Plugin) Setup(c *kernel.Context) error {
 		Title: "Documents", Menu: "View", Keys: []string{"cmd+1"}, Run: func() { p.host.ShowPage(pageID) },
 	})
 	kernel.On(c, shell.PageChanged, p.pageChanged)
-	// Post runs after host startup. On v0.2.0 the default page has an empty
-	// Host.Page; this starter's order-0 page is the default in that release too.
+	// Check the initial page even if its change preceded this subscription.
 	c.Post(func() { p.pageChanged(p.host.Page()) })
 	return nil
 }

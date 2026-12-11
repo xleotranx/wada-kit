@@ -66,6 +66,9 @@ func (n *notes) Setup(c *kernel.Context) error {
 	return nil
 }
 
+// Short lists cost less to build directly than to virtualize. See PERF.md.
+const directNoteLimit = 12
+
 func (n *notes) page(c *ui.Context) {
 	pal := native.PaletteFor(c)
 	list := n.saved.Get()
@@ -82,8 +85,7 @@ func (n *notes) page(c *ui.Context) {
 			ui.Text(c, "No notes yet.").FontSize(13).TextColor(pal.Muted)
 		}
 		raised, text := pal.Raised, pal.Text
-		// Building a short list directly costs less than virtualizing it.
-		if len(list) <= 12 {
+		if len(list) <= directNoteLimit {
 			for row := range list {
 				i := noteIndex(row, len(list), newest)
 				c.Key(i)

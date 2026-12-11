@@ -16,7 +16,9 @@ import (
 
 func TestANoteIsAddedAndKept(t *testing.T) {
 	store := kerneltest.NewStore()
-	s, err := kitshell.New(kitshell.Options{Name: "Notes", Post: func(fn func()) { fn() }, Store: store}, newNotes, kitsettings.New)
+	// Save completions must run on the test UI thread, even during shutdown.
+	posts := make(chan func(), 16)
+	s, err := kitshell.New(kitshell.Options{Name: "Notes", Post: func(fn func()) { posts <- fn }, Store: store}, newNotes, kitsettings.New)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,8 +28,13 @@ func TestANoteIsAddedAndKept(t *testing.T) {
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
-		s.Close(ctx)
+		if err := s.Close(ctx); err != nil {
+			t.Error(err)
+		}
 	}()
+	for len(posts) > 0 {
+		(<-posts)()
+	}
 	tt := ui.NewTester(s.View, 900, 640)
 	tt.Frame()
 	if !tt.HasText("No notes yet.") {
@@ -41,6 +48,18 @@ func TestANoteIsAddedAndKept(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("Buy milk") || tt.HasText("No notes yet.") {
 		t.Fatalf("texts %q", tt.Texts())
+	}
+	timeout := time.After(3 * time.Second)
+	for {
+		select {
+		case fn := <-posts:
+			fn()
+			if string(store.Raw("notes", "list")) == `["Buy milk"]` {
+				return
+			}
+		case <-timeout:
+			t.Fatal("note was not persisted")
+		}
 	}
 }
 
