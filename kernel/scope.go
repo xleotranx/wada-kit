@@ -101,12 +101,7 @@ func (s *scope) dispose() {
 	}
 	s.disposers = nil
 	if p := s.parent; p != nil && p.alive {
-		for i, c := range p.children {
-			if c == s {
-				p.children = append(p.children[:i], p.children[i+1:]...)
-				break
-			}
-		}
+		p.children = unregister(p.children, s)
 	}
 }
 

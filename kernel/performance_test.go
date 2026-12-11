@@ -55,3 +55,40 @@ func BenchmarkScopeSubscriptions(b *testing.B) {
 		s.Dispose()
 	}
 }
+
+func BenchmarkPipelineScope(b *testing.B) {
+	for _, n := range []int{8, 128, 4096} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			p := plug("filters", nil)
+			h := kerneltest.New(b, p.New)
+			for b.Loop() {
+				s := p.ctx.NewScope()
+				for i := range n {
+					kernel.Transform(s, outgoing, i%8, func(v string) (string, func(), error) { return v, nil, nil })
+				}
+				if _, _, err := kernel.Run(h, outgoing, "message"); err != nil {
+					b.Fatal(err)
+				}
+				s.Dispose()
+			}
+		})
+	}
+}
+
+func BenchmarkDisposeDuringEmit(b *testing.B) {
+	for _, n := range []int{64, 4096, 8192, 16384} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			p := plug("subscriber", nil)
+			h := kerneltest.New(b, p.New)
+			var s *kernel.Scope
+			kernel.On(h, ping, func(string) { s.Dispose() })
+			for b.Loop() {
+				s = p.ctx.NewScope()
+				for range n {
+					kernel.On(s, ping, func(string) {})
+				}
+				kernel.Emit(h, ping, "close")
+			}
+		})
+	}
+}

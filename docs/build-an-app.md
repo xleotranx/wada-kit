@@ -25,7 +25,7 @@ make run
 ```
 
 The command refuses an existing destination. It creates an independent module
-pinned to v0.5.1 and the kit checkout's Go and MyGo combination. Use
+pinned to v0.5.2 and the kit checkout's Go and MyGo combination. Use
 `--kit-version vX.Y.Z` to select another published release compatible with this
 starter. It never writes to developer data during generation or tests.
 

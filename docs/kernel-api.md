@@ -115,7 +115,9 @@ Install ──► Disabled ──Enable──► (requirements met?) ──no─
    Failed. A plugin whose required provider
    went down while its Setup ran, as when a listener of the provider panicked at an
    event the Setup emitted, has its registrations undone once Setup returns and is
-   Blocked.
+   Blocked. If the service has already been replaced when Setup returns, the
+   consumer fails and can be enabled again. This prevents it from keeping a
+   reference to the old provider, even if both activations have the same ID.
    Registration errors belong to the activation that owns the context: a rejected
    registration through an old context cannot fail a newer Setup. Provide rejects
    disposed contexts, including during a later activation of the same plugin.
@@ -128,7 +130,11 @@ Install ──► Disabled ──Enable──► (requirements met?) ──no─
    are enabled at Start, the later one in install order is Failed. Switching between
    two providers of a key is `Disable` of one, then `Enable` of the other.
 7. Enablement is saved under the `kernel` namespace.
-8. **Close** makes the kernel terminal and cancels all active plugin lifetimes and
+8. **Close** during Setup cancels and disposes the unfinished activation before
+   its active providers and prevents further setups. A first Close attempted from
+   a plugin disposer returns an error because that disposer must finish first.
+   Call Close again after disposal returns. A Close already in progress remains
+   idempotent. **Close** makes the kernel terminal and cancels all active plugin lifetimes and
    the host lifetime before any disposer runs. It then disposes every plugin in
    dependent-first order, waits for workers until its context ends, then
    collects the in-flight settings save and writes settings not yet saved. A failed

@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,6 +17,30 @@ import (
 )
 
 func TestANoteIsAddedAndKept(t *testing.T) {
+	checkPersistence(t, "Buy milk")
+}
+
+func FuzzNotePersistence(f *testing.F) {
+	f.Add("milk")
+	f.Add("a small note")
+	f.Fuzz(func(t *testing.T, input string) {
+		// Restrict typed input to single-line printable text.
+		input = strings.Map(func(r rune) rune {
+			if r >= 32 && r <= 126 {
+				return r
+			}
+			return -1
+		}, input[:min(len(input), 32)])
+		checkPersistence(t, "Note "+input+"!")
+	})
+}
+
+func checkPersistence(t *testing.T, note string) {
+	t.Helper()
+	want, err := json.Marshal([]string{note})
+	if err != nil {
+		t.Fatal(err)
+	}
 	store := kerneltest.NewStore()
 	// Save completions must run on the test UI thread, even during shutdown.
 	posts := make(chan func(), 16)
@@ -43,10 +69,10 @@ func TestANoteIsAddedAndKept(t *testing.T) {
 	if err := tt.Click("New note"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Type("Buy milk")
+	tt.Type(note)
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	if !tt.HasText("Buy milk") || tt.HasText("No notes yet.") {
+	if !tt.HasText(note) || tt.HasText("No notes yet.") {
 		t.Fatalf("texts %q", tt.Texts())
 	}
 	timeout := time.After(3 * time.Second)
@@ -54,7 +80,7 @@ func TestANoteIsAddedAndKept(t *testing.T) {
 		select {
 		case fn := <-posts:
 			fn()
-			if string(store.Raw("notes", "list")) == `["Buy milk"]` {
+			if string(store.Raw("notes", "list")) == string(want) {
 				return
 			}
 		case <-timeout:
@@ -117,5 +143,16 @@ func TestNotesListOrderAndScrolling(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("Note 999") {
 		t.Fatal("last note unreachable")
+	}
+}
+
+func TestNoteIndexPermutation(t *testing.T) {
+	for count := 1; count <= 2*directNoteLimit; count++ {
+		for row := range count {
+			i := noteIndex(row, count, true)
+			if i < 0 || i >= count || noteIndex(i, count, true) != row || noteIndex(row, count, false) != row || (row > 0 && i >= noteIndex(row-1, count, true)) {
+				t.Fatalf("count %d row %d maps to %d", count, row, i)
+			}
+		}
 	}
 }

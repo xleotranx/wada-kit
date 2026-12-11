@@ -52,9 +52,7 @@ func (s *Settings) Delete(key string) {
 	}
 	delete(k.values[s.ns], key)
 	k.rev++
-	vk := valueKey{s.ns, key}
-	delete(k.dirty, vk)
-	k.deleted[vk] = true
+	k.dirty[valueKey{s.ns, key}] = nil
 	k.save()
 }
 
@@ -122,9 +120,7 @@ func (k *Kernel) set(ns, key string, v any) error {
 	}
 	k.values[ns][key] = raw
 	k.rev++
-	vk := valueKey{ns, key}
-	delete(k.deleted, vk)
-	k.dirty[vk] = raw
+	k.dirty[valueKey{ns, key}] = raw
 	k.save()
 	return nil
 }
@@ -167,11 +163,7 @@ func (k *Kernel) takeDirty() []Value {
 	for vk, raw := range k.dirty {
 		batch = append(batch, Value{Namespace: vk.ns, Key: vk.key, JSON: raw})
 	}
-	for vk := range k.deleted {
-		batch = append(batch, Value{Namespace: vk.ns, Key: vk.key})
-	}
 	clear(k.dirty)
-	clear(k.deleted)
 	slices.SortFunc(batch, func(a, b Value) int {
 		if a.Namespace != b.Namespace {
 			return strings.Compare(a.Namespace, b.Namespace)
@@ -185,12 +177,7 @@ func (k *Kernel) takeDirty() []Value {
 func (k *Kernel) restoreDirty(batch []Value) {
 	for _, v := range batch {
 		vk := valueKey{v.Namespace, v.Key}
-		if _, newer := k.dirty[vk]; newer || k.deleted[vk] {
-			continue
-		}
-		if v.JSON == nil {
-			k.deleted[vk] = true
-		} else {
+		if _, newer := k.dirty[vk]; !newer {
 			k.dirty[vk] = v.JSON
 		}
 	}

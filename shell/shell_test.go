@@ -587,6 +587,23 @@ func (unreadableStore) Load(context.Context) ([]kernel.Value, error) {
 }
 
 func TestAppStoreFallsBackOnLoadFailure(t *testing.T) {
+	checkFallback(t, []byte{0})
+}
+
+func FuzzAppStore(f *testing.F) {
+	f.Add([]byte{1, 0, 2}, "disk full")
+	f.Fuzz(func(t *testing.T, ops []byte, message string) {
+		checkFallback(t, ops[:min(32, len(ops))])
+		s, _ := newShell(t)
+		kernel.Emit(s.Kernel, kernel.SaveFailed, errors.New(message))
+		if len(s.host.toasts) != 1 || s.host.toasts[0].Description != message {
+			t.Fatalf("toasts %v", s.host.toasts)
+		}
+	})
+}
+
+func checkFallback(t *testing.T, ops []byte) {
+	t.Helper()
 	disk := kerneltest.NewStore()
 	store := &appStore{Store: unreadableStore{disk}}
 	s, err := New(Options{Post: func(func()) {}, Store: store})
@@ -599,9 +616,12 @@ func TestAppStoreFallsBackOnLoadFailure(t *testing.T) {
 	if store.loadErr == nil || s.host.Appearance() != "dark" {
 		t.Fatal("missing fallback or host defaults")
 	}
-	s.host.SetAppearance("light")
-	if s.host.Appearance() != "light" {
-		t.Fatal("in-memory change lost")
+	for _, op := range ops {
+		mode := []string{"light", "dark", "system"}[op%3]
+		s.host.SetAppearance(mode)
+		if s.host.Appearance() != mode {
+			t.Fatal("in-memory change lost")
+		}
 	}
 	if err := s.Close(context.Background()); err != nil {
 		t.Fatal(err)
@@ -617,4 +637,16 @@ func TestShellReportsSaveFailure(t *testing.T) {
 	if len(s.host.toasts) != 1 || s.host.toasts[0].Description != "disk full" {
 		t.Fatalf("toasts: %v", s.host.toasts)
 	}
+}
+
+func FuzzAppFolder(f *testing.F) {
+	for _, name := range []string{"notes", "..", "a/b", "a\\b", ""} {
+		f.Add(name)
+	}
+	f.Fuzz(func(t *testing.T, name string) {
+		valid := name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`)
+		if err := (App{Name: "Notes", Folder: name}).check(); (err == nil) != valid {
+			t.Fatalf("folder %q: %v", name, err)
+		}
+	})
 }

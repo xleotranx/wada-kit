@@ -101,6 +101,17 @@ func Use[T any](o Owner, k Key[T]) (T, bool) {
 	return registryValue[T](s.value), true
 }
 
+// Scope disposal normally removes the newest registration first.
+// Preserve registration order for ties and clear the vacated slot.
+func unregister[T comparable](entries []T, target T) []T {
+	for i, e := range slices.Backward(entries) {
+		if e == target {
+			return slices.Delete(entries, i, i+1)
+		}
+	}
+	return entries
+}
+
 // ---- Events
 
 // Topic names a broadcast notification.
@@ -114,7 +125,7 @@ func (t Topic[T]) Name() string { return t.name }
 
 type topic struct {
 	listeners []*listener
-	emitting  int // nested Emit calls still iterating this topic
+	shared    bool // an Emit may be iterating this backing array
 }
 
 type listener struct {
@@ -143,17 +154,12 @@ func On[T any](o Owner, t Topic[T], fn func(T)) (off func()) {
 		}
 		l.off = true
 		s.drop(d)
-		// Only an in-progress emission needs the old slice.
-		if tp.emitting > 0 {
+		// Detach once per snapshot, even when a whole scope goes away.
+		if tp.shared {
 			tp.listeners = slices.Clone(tp.listeners)
+			tp.shared = false
 		}
-		// Scope disposal unwinds subscriptions newest first.
-		for i, candidate := range slices.Backward(tp.listeners) {
-			if candidate == l {
-				tp.listeners = slices.Delete(tp.listeners, i, i+1)
-				break
-			}
-		}
+		tp.listeners = unregister(tp.listeners, l)
 		if len(tp.listeners) == 0 && s.k.topics[t.name] == tp {
 			delete(s.k.topics, t.name)
 		}
@@ -176,8 +182,9 @@ func Emit[T any](o Owner, t Topic[T], v T) {
 	if tp == nil {
 		return
 	}
-	tp.emitting++
-	defer func() { tp.emitting-- }()
+	outer := tp.shared
+	tp.shared = true
+	defer func() { tp.shared = outer }()
 	for _, l := range tp.listeners {
 		if !l.off && l.s.alive {
 			k.call(l.s.plugin, func() { l.call.(func(T))(v) })
@@ -197,14 +204,13 @@ func NewPipeline[T any](name string) Pipeline[T] {
 func (p Pipeline[T]) Name() string { return p.name }
 
 type pipeline struct {
-	stages []*stage
-	seq    uint64
+	stages  []*stage
+	ordered []*stage // immutable snapshot for in-flight runs
 }
 
 type stage struct {
 	s     *scope
 	order int
-	seq   uint64
 	fn    func(any) (any, func(), error)
 }
 
@@ -222,18 +228,12 @@ func Transform[T any](o Owner, p Pipeline[T], order int, fn func(T) (T, func(), 
 		pl = &pipeline{}
 		s.k.pipes[p.name] = pl
 	}
-	pl.seq++
-	st := &stage{s: s, order: order, seq: pl.seq, fn: func(v any) (any, func(), error) { return fn(registryValue[T](v)) }}
-	stages := append(slices.Clone(pl.stages), st)
-	slices.SortStableFunc(stages, func(a, b *stage) int {
-		if a.order != b.order {
-			return cmp.Compare(a.order, b.order)
-		}
-		return cmp.Compare(a.seq, b.seq)
-	})
-	pl.stages = stages
+	st := &stage{s: s, order: order, fn: func(v any) (any, func(), error) { return fn(registryValue[T](v)) }}
+	pl.stages = append(pl.stages, st)
+	pl.ordered = nil
 	s.onDispose(func() {
-		pl.stages = slices.DeleteFunc(slices.Clone(pl.stages), func(x *stage) bool { return x == st })
+		pl.stages = unregister(pl.stages, st)
+		pl.ordered = nil
 		if len(pl.stages) == 0 && s.k.pipes[p.name] == pl {
 			delete(s.k.pipes, p.name)
 		}
@@ -261,7 +261,11 @@ func Run[T any](o Owner, p Pipeline[T], v T) (T, func(), error) {
 	var commits []pending
 	if pl := k.pipes[p.name]; pl != nil {
 		cur := any(v)
-		for _, st := range pl.stages {
+		if pl.ordered == nil {
+			pl.ordered = slices.Clone(pl.stages)
+			slices.SortStableFunc(pl.ordered, func(a, b *stage) int { return cmp.Compare(a.order, b.order) })
+		}
+		for _, st := range pl.ordered {
 			if !st.s.alive {
 				continue
 			}
@@ -325,7 +329,6 @@ type Entry[T any] struct {
 type point struct {
 	entries []*entry
 	ids     map[string]bool
-	seq     uint64
 	cache   any // []Entry[T], nil when stale
 }
 
@@ -333,7 +336,6 @@ type entry struct {
 	s     *scope
 	id    string
 	order int
-	seq   uint64
 	value any
 }
 
@@ -360,13 +362,12 @@ func Contribute[T any](o Owner, p Point[T], id string, order int, v T) error {
 	if pt.ids[id] {
 		return s.failSetup(fmt.Errorf("kernel: duplicate entry %q in %s", id, p.name))
 	}
-	pt.seq++
-	e := &entry{s: s, id: id, order: order, seq: pt.seq, value: v}
+	e := &entry{s: s, id: id, order: order, value: v}
 	pt.entries = append(pt.entries, e)
 	pt.ids[id] = true
 	pt.cache = nil
 	s.onDispose(func() {
-		pt.entries = slices.DeleteFunc(pt.entries, func(x *entry) bool { return x == e })
+		pt.entries = unregister(pt.entries, e)
 		delete(pt.ids, id)
 		pt.cache = nil
 		if len(pt.entries) == 0 && s.k.points[p.name] == pt {
@@ -412,13 +413,10 @@ func Items[T any](o Owner, p Point[T]) []Entry[T] {
 	if pt.cache == nil {
 		sorted := slices.Clone(pt.entries)
 		slices.SortStableFunc(sorted, func(a, b *entry) int {
-			switch {
-			case a.order != b.order:
+			if a.order != b.order {
 				return cmp.Compare(a.order, b.order)
-			case a.s.plugin.rank() != b.s.plugin.rank():
-				return cmp.Compare(a.s.plugin.rank(), b.s.plugin.rank())
 			}
-			return cmp.Compare(a.seq, b.seq)
+			return cmp.Compare(a.s.plugin.rank(), b.s.plugin.rank())
 		})
 		items := make([]Entry[T], len(sorted))
 		for i, e := range sorted {

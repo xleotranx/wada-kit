@@ -104,3 +104,36 @@ func TestSelectionFallsBackWhenASectionIsRemoved(t *testing.T) {
 		t.Fatal("appearance control stopped working after section removal")
 	}
 }
+
+func TestEveryPluginGrouping(t *testing.T) {
+	host := &kittest.Host{}
+	var p *Plugin
+	kerneltest.New(t, host.New, kerneltest.Keep(&p, func() *Plugin { return &Plugin{} }))
+	for mask := range 16 {
+		host.PluginList = nil
+		var want []string
+		for i, title := range []string{"Alpha", "Beta", "Gamma", "Delta"} {
+			locked := mask&(1<<i) != 0
+			host.PluginList = append(host.PluginList, kernel.Status{Manifest: kernel.Manifest{ID: title, Title: title, Locked: locked}})
+			if !locked {
+				want = append(want, title)
+			}
+		}
+		for _, st := range host.PluginList {
+			if st.Manifest.Locked {
+				want = append(want, st.Manifest.Title)
+			}
+		}
+		tt := ui.NewTester(p.plugins, 900, 1000)
+		tt.Frame()
+		var got []string
+		for _, text := range tt.Texts() {
+			if slices.Contains(want, text) {
+				got = append(got, text)
+			}
+		}
+		if !slices.Equal(got, want) || tt.HasText("Required plugins") != (mask != 0) || tt.HasText("Optional features") != (mask != 15) {
+			t.Fatalf("mask %04b: %q", mask, tt.Texts())
+		}
+	}
+}

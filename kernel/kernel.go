@@ -5,6 +5,7 @@
 package kernel
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -205,11 +206,10 @@ type Kernel struct {
 	// moved holds the points changed since PointChanged was last posted.
 	moved map[string]bool
 
-	values  map[string]map[string][]byte
-	rev     uint64 // counts changes to values, for Setting's cache
-	dirty   map[valueKey][]byte
-	deleted map[valueKey]bool
-	saving  *pendingSave
+	values map[string]map[string][]byte
+	rev    uint64              // counts changes to values, for Setting's cache
+	dirty  map[valueKey][]byte // nil means delete, as in Store.Save
+	saving *pendingSave
 
 	// asked tells that a frame was asked for while a quiet closure ran;
 	// lagging that the frame QuietRedraw promises is due, lagTimer when.
@@ -238,7 +238,7 @@ func New(opts Options) *Kernel {
 	k := &Kernel{opts: opts, byID: map[string]*plugin{},
 		services: map[string]*service{}, topics: map[string]*topic{},
 		pipes: map[string]*pipeline{}, points: map[string]*point{}, moved: map[string]bool{},
-		values: map[string]map[string][]byte{}, dirty: map[valueKey][]byte{}, deleted: map[valueKey]bool{}}
+		values: map[string]map[string][]byte{}, dirty: map[valueKey][]byte{}}
 	k.root = newScope(k, nil, nil)
 	return k
 }
@@ -465,19 +465,30 @@ func (k *Kernel) changed() { Emit(k, PluginsChanged, k.Plugins()) }
 // plugin, waits for workers until ctx ends, then writes unsaved settings.
 // Disposers run on the calling UI thread and must not block; ctx bounds the
 // worker wait and is passed to the final settings save, not to disposers.
-// Repeated calls do nothing and return nil; callers must handle the first error.
+// A first call from plugin teardown returns an error. Retry after teardown.
+// Repeated calls after shutdown do nothing and return nil; callers must handle the first error.
 func (k *Kernel) Close(ctx context.Context) error {
 	if k.closed {
 		return nil
 	}
-	k.closed = true
+	// Include uncommitted setups so they unwind before their providers.
 	active := slices.Clone(k.active)
+	for _, p := range k.plugins {
+		if p.disposing {
+			return errors.New("kernel: call Close after plugin disposal returns")
+		}
+		if p.settingUp && p.ctx != nil {
+			active = append(active, p)
+		}
+	}
+	k.closed = true
 	k.root.cancel()
 	for _, p := range active {
+		p.settingUp = false
 		p.ctx.s.cancel()
 	}
-	for len(k.active) > 0 {
-		k.dispose(k.active[len(k.active)-1], Disabled, nil)
+	for _, p := range slices.Backward(active) {
+		k.dispose(p, Disabled, nil)
 	}
 	k.root.dispose()
 	if k.lagTimer != nil {
@@ -561,6 +572,8 @@ func (k *Kernel) settle() {
 			}
 			if k.setup(p) {
 				progress = true
+			} else if k.closed {
+				return
 			}
 		}
 	}
@@ -579,9 +592,18 @@ func (k *Kernel) setup(p *plugin) bool {
 		p.state, p.err = Failed, err
 		return false
 	}
+	if k.closed {
+		return false
+	}
 	if !valid {
 		p.state, p.err = Failed, errors.New("its factory made another plugin")
 		return false
+	}
+	// Require may retain a service throughout the activation. Even a
+	// replacement from the same plugin has a different lifetime.
+	required := make([]*service, len(p.m.Requires))
+	for i, key := range p.m.Requires {
+		required[i] = k.services[key.Name()]
 	}
 	c := &Context{Scope: Scope{newScope(k, p, nil)}, p: p}
 	p.ctx, p.settingUp, p.err, p.setupErr = c, true, nil, nil
@@ -592,9 +614,10 @@ func (k *Kernel) setup(p *plugin) bool {
 		}
 	})
 	p.settingUp = false
-	if err == nil {
-		err = p.setupErr
+	if k.closed {
+		return false
 	}
+	err = cmp.Or(err, p.setupErr)
 	p.setupErr = nil
 	if err == nil && !c.s.alive {
 		err = errors.New("kernel: Setup disposed its context")
@@ -612,8 +635,16 @@ func (k *Kernel) setup(p *plugin) bool {
 		// A provider went down while Setup ran, as when a listener of its
 		// panicked: p is not yet active, so it was not taken down with it.
 		state = Blocked
+	} else if err == nil {
+		for i, key := range p.m.Requires {
+			if k.services[key.Name()] != required[i] {
+				err = fmt.Errorf("provider of %s changed during Setup", key.Name())
+				break
+			}
+		}
 	}
 	if err != nil || state == Blocked {
+		// Another provider may own these keys. Only unwind this setup.
 		p.disposing = true
 		c.s.dispose()
 		p.ctx, p.disposing = nil, false
@@ -625,7 +656,7 @@ func (k *Kernel) setup(p *plugin) bool {
 	return true
 }
 
-// dispose takes an active plugin down, dependents first. A dependent becomes
+// dispose unwinds an activation, dependents first. A dependent becomes
 // Blocked; p ends in state, or Failed if one of its disposers panicked.
 func (k *Kernel) dispose(p *plugin, state State, err error) {
 	if p.ctx == nil || p.disposing {
@@ -638,7 +669,7 @@ func (k *Kernel) dispose(p *plugin, state State, err error) {
 	p.err = err
 	p.ctx.s.dispose()
 	p.ctx, p.disposing = nil, false
-	k.active = slices.DeleteFunc(k.active, func(q *plugin) bool { return q == p })
+	k.active = unregister(k.active, p)
 	if p.err != nil && state != Failed {
 		state = Failed // a disposer failed
 	}

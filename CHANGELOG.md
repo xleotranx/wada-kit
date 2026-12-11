@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.5.2 — 2026-12-12
+
+### Fixed
+
+- Closing the kernel during Setup now unwinds pending activations and prevents further setups. A first Close called from plugin teardown returns an error. Retry after teardown completes.
+- A consumer whose required service is replaced during Setup now fails activation instead of retaining a stale service. Enable it again to use the replacement.
+
+### Performance and verification
+
+- Event dispatch avoids repeated listener copies during bulk disposal. Pipelines sort once on first use after registration changes. See [measurements](https://github.com/xleotranx/wada-kit/blob/v0.5.2/PERF.md) for workload-specific results.
+- Added fuzz tests, lifecycle regression checks and [invariant models](https://github.com/xleotranx/wada-kit/blob/v0.5.2/docs/invariants.md).
+
+### Upgrade
+
+Run `go get github.com/xleotranx/wada-kit@v0.5.2` and `go mod tidy` in the consuming app. No public Go API, dependency or SQLite schema changes are required.
+
 ## v0.5.1 — 2026-12-12
 
 ### Fixed
