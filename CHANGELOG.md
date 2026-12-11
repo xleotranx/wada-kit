@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.5.1 — 2026-12-12
+
+### Fixed
+
+- Plugins enabled during a provider's setup now wait for successful setup before using it as a required dependency. Failed providers leave dependents blocked.
+- Services, extension points and pipelines preserve nil interface values.
+- The desktop launcher starts with in-memory settings if reading the database fails and leaves unread settings untouched. The shell reports runtime save failures with a toast.
+
+### Performance
+
+- Inspector snapshots group registrations in one pass. Event dispatch avoids per-listener allocations, and scope disposal avoids unnecessary listener copies.
+- Notes virtualizes long lists while keeping short lists on the direct rendering path.
+
+### Upgrade
+
+Run `go get github.com/xleotranx/wada-kit@v0.5.1` and `go mod tidy` in the consuming app. No public Go API, dependency or SQLite schema changes are required.
+
 ## v0.5.0 — 2026-12-12
 
 ### Removed
