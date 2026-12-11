@@ -161,6 +161,12 @@ app's test calls `kittest.ColorsStayInThePalette` on its tree, which fails on a
 
 ## Settings
 
+If opening or loading the settings database fails, `shell.Run` starts with
+in-memory settings and warns the user. It leaves unread values on disk untouched.
+Hosts using `shell.New` directly still receive load errors from `Start`.
+The shell shows a toast when a runtime save fails. The kernel retries unsaved
+changes with the next save or at shutdown.
+
 `plugins/settings` contributes the settings page and "Settings…" (⌘,). It lists
 `settings.Sections` entries in order in a navigation column and renders only the
 selected section in a separately scrolling detail pane. If that section disappears,

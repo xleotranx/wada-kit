@@ -107,6 +107,9 @@ func New(opts Options, plugins ...kernel.Factory) (*Shell, error) {
 // Start sets the plugins up and builds the menu bar.
 func (s *Shell) Start() error {
 	kernel.On(s.Kernel, kernel.PluginsChanged, s.pluginsChanged)
+	kernel.On(s.Kernel, kernel.SaveFailed, func(err error) {
+		s.host.Toast(ui.Toast{Title: "Settings could not be saved", Description: err.Error(), Type: native.ToastError})
+	})
 	kernel.On(s.Kernel, kernel.PointChanged, func(point string) {
 		if point == shell.Pages.Name() {
 			s.host.reconcilePage()

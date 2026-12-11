@@ -61,7 +61,7 @@ func Run(app App, plugins ...kernel.Factory) {
 		}
 		return os.Getenv(app.Env + "_" + name)
 	}
-	var store kernel.Store = &memoryStore{}
+	store := &appStore{Store: &memoryStore{}}
 	var storeErr error
 	var db *sqliteStore
 	dir, err := dataDir(app.Folder, env("DATA_DIR"))
@@ -70,7 +70,7 @@ func Run(app App, plugins ...kernel.Factory) {
 	} else if db, err = openStore(filepath.Join(dir, "settings.db")); err != nil {
 		storeErr = err
 	} else {
-		store = db
+		store.Store = db
 	}
 
 	mygo.App.WhenReady(func() {
@@ -127,8 +127,10 @@ func Run(app App, plugins ...kernel.Factory) {
 		// What the user sees in the app doesn't wait in Notification Center.
 		mygo.App.OnDidBecomeActive(mygo.ClearNotifications)
 		if err := s.Start(); err != nil {
-			log.Printf("settings: %v", err)
-			storeErr = err
+			log.Fatal(err)
+		}
+		if store.loadErr != nil {
+			storeErr = store.loadErr
 		}
 		if storeErr != nil {
 			s.host.Toast(ui.Toast{Title: "Settings won't be saved", Description: storeErr.Error(), Type: native.ToastError})

@@ -114,6 +114,23 @@ func (s *sqliteStore) Save(ctx context.Context, changed []kernel.Value) error {
 
 func (s *sqliteStore) Close() error { return s.db.Close() }
 
+// appStore lets Run start even when a database opens but cannot be read.
+// Switch both reads and writes so defaults never overwrite unread settings.
+type appStore struct {
+	kernel.Store
+	loadErr error
+}
+
+func (s *appStore) Load(ctx context.Context) ([]kernel.Value, error) {
+	values, err := s.Store.Load(ctx)
+	if err != nil {
+		s.loadErr = err
+		s.Store = &memoryStore{}
+		return nil, nil
+	}
+	return values, nil
+}
+
 // memoryStore keeps settings for this run only, when the database can't open.
 type memoryStore struct {
 	mu     sync.Mutex

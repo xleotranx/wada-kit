@@ -579,3 +579,42 @@ func TestHostCapture(t *testing.T) {
 		t.Fatalf("a host with no renderer returned %v", err)
 	}
 }
+
+type unreadableStore struct{ *kerneltest.Store }
+
+func (unreadableStore) Load(context.Context) ([]kernel.Value, error) {
+	return nil, errors.New("read failed")
+}
+
+func TestAppStoreFallsBackOnLoadFailure(t *testing.T) {
+	disk := kerneltest.NewStore()
+	store := &appStore{Store: unreadableStore{disk}}
+	s, err := New(Options{Post: func(func()) {}, Store: store})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if store.loadErr == nil || s.host.Appearance() != "dark" {
+		t.Fatal("missing fallback or host defaults")
+	}
+	s.host.SetAppearance("light")
+	if s.host.Appearance() != "light" {
+		t.Fatal("in-memory change lost")
+	}
+	if err := s.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if disk.Saves() != 0 {
+		t.Fatal("overwrote unread settings")
+	}
+}
+
+func TestShellReportsSaveFailure(t *testing.T) {
+	s, _ := newShell(t)
+	kernel.Emit(s.Kernel, kernel.SaveFailed, errors.New("disk full"))
+	if len(s.host.toasts) != 1 || s.host.toasts[0].Description != "disk full" {
+		t.Fatalf("toasts: %v", s.host.toasts)
+	}
+}
