@@ -47,7 +47,7 @@ deploy keys, or `GOPRIVATE` configuration.
 Add the kit to your app:
 
 ```sh
-go get github.com/xleotranx/wada-kit@v0.5.2
+go get github.com/xleotranx/wada-kit@v0.6.0
 ```
 
 An app owns its `main.go`, plugins, contracts, packaging configuration, bundle

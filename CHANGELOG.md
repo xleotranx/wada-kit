@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.6.0 — 2026-12-13
+
+### Frame scheduling
+
+- Added `Scope.PostBackground` for scoped UI updates with no automatic frame or fallback on hosts with an invalidation hook. Visible changes must explicitly request a frame. Use `PostQuiet` when listeners need a fallback.
+- Explicit kernel invalidation cancels a pending quiet redraw timer. The default quiet delay remains 250 ms.
+
+### Upgrade
+
+Run `go get github.com/xleotranx/wada-kit@v0.6.0` and `go mod tidy`. Existing callers need no changes. MyGo and the settings schema are unchanged.
+
 ## v0.5.2 — 2026-12-12
 
 ### Fixed

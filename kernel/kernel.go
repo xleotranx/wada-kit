@@ -118,7 +118,7 @@ type Options struct {
 	Post func(func()) // required: schedule on the UI thread
 	// Invalidate, when set, asks the host for a frame and is safe on any
 	// goroutine; Post then only schedules. The kernel asks for a frame after
-	// each closure it posts, except those of Scope.PostQuiet. Without it,
+	// each closure it posts, except PostQuiet and PostBackground. Without it,
 	// Post is taken to draw a frame after each closure, as a window's Update
 	// does.
 	Invalidate func()
@@ -840,6 +840,12 @@ func (k *Kernel) postQuiet(fn func()) {
 
 func (k *Kernel) invalidate() {
 	k.asked = true
+	// This frame covers earlier quiet posts. If the timer already fired,
+	// its callback owns the flag and may be running on another goroutine.
+	if k.lagTimer != nil && k.lagTimer.Stop() {
+		k.lagging.Store(false)
+	}
+	k.lagTimer = nil
 	if k.opts.Invalidate != nil {
 		k.opts.Invalidate()
 	}

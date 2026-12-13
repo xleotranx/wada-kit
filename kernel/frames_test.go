@@ -114,3 +114,32 @@ func TestFrameDueAsksForNoFrameAndNoFallback(t *testing.T) {
 		t.Fatalf("frames %d → %d after FrameDue, want none", before, h.Frames())
 	}
 }
+
+func TestBackgroundPostsPreserveOrderAndLifetime(t *testing.T) {
+	p := plug("a", nil)
+	h := kerneltest.Start(t, kerneltest.Config{QuietRedraw: time.Millisecond}, p.New)
+	h.Flush()
+	before := h.Frames()
+	child := p.ctx.NewScope()
+	child.PostBackground(func() { t.Fatal("disposed scope ran") })
+	child.Dispose()
+	n := 0
+	for i := range 1000 {
+		p.ctx.PostBackground(func() {
+			if n != i {
+				t.Fatalf("post %d ran at %d", i, n)
+			}
+			n++
+		})
+	}
+	h.RunPosts()
+	time.Sleep(20 * time.Millisecond)
+	if n != 1000 || h.Frames() != before {
+		t.Fatalf("%d posts, %d frames", n, h.Frames()-before)
+	}
+	p.ctx.PostBackground(p.ctx.Invalidate)
+	h.RunPosts()
+	if h.Frames() != before+1 {
+		t.Fatal("lost explicit redraw")
+	}
+}

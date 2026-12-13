@@ -215,7 +215,7 @@ that synchronous call. These limits apply to the shell's shutdown timeout too.
 ## Threading
 
 - The kernel is not safe for concurrent use. Everything runs on the UI thread except
-  `Scope.Lifetime`, `Scope.Post`, the body of `Spawn` and the `work` function of `Go`.
+  `Scope.Lifetime`, `Scope.Post`, `Scope.PostQuiet`, `Scope.PostBackground`, the body of `Spawn` and the `work` function of `Go`.
 - Workers never touch plugin state: they return a value (`Go`) or `Post` a closure.
 - Frames: with `Options.Invalidate`, `Post` only schedules and the kernel asks for a
   frame after each closure it posts (`Scope.Post`, task results, `PointChanged`,
@@ -226,6 +226,12 @@ that synchronous call. These limits apply to the shell's shutdown timeout too.
   `Options.QuietRedraw` (250 ms by default), so a missed `Invalidate` shows late,
   not never. `Scope.FrameDue` tells it that a frame already asked for (as with the
   window's `After`) will show the change, which then needs neither. Without `Options.Invalidate`, `Post` is taken to draw a frame itself.
+- An explicit kernel invalidation cancels a pending quiet timer. A callback
+  already running can still request a frame. With an invalidation hook,
+  `Scope.PostBackground` runs a scoped UI closure without scheduling any
+  redraw or fallback. Use it for invisible changes or where every visible
+  effect explicitly requests a frame. It preserves pending quiet redraws.
+  Hosts that draw on every post still draw.
 - A plugin starts every goroutine with `Spawn` or `Go`, never a `go` statement, which
   the kernel can neither recover nor wait for. A worker (a `Spawn` body or `Go` work,
   of any plugin) may `Spawn` a goroutine of its own; `Spawn` reports false, starting

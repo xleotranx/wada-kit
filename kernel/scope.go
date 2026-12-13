@@ -152,11 +152,7 @@ func (s *Scope) Dispose() {
 // frame after it. Safe on any goroutine.
 func (s *Scope) Post(fn func()) {
 	sc := s.s
-	sc.k.post(func() {
-		if sc.alive {
-			sc.k.call(sc.plugin, fn)
-		}
-	})
+	sc.k.post(sc.guarded(fn))
 }
 
 // PostQuiet runs fn on the UI thread if the scope is still alive then,
@@ -168,11 +164,24 @@ func (s *Scope) Post(fn func()) {
 // any goroutine.
 func (s *Scope) PostQuiet(fn func()) {
 	sc := s.s
-	sc.k.postQuiet(func() {
+	sc.k.postQuiet(sc.guarded(fn))
+}
+
+// PostBackground runs fn on the UI thread while the scope is alive.
+// With an Invalidate hook there is no automatic frame or fallback.
+// Use only when all visible effects explicitly request a frame.
+// Like Post, it is safe on any goroutine.
+func (s *Scope) PostBackground(fn func()) {
+	sc := s.s
+	sc.k.opts.Post(sc.guarded(fn))
+}
+
+func (sc *scope) guarded(fn func()) func() {
+	return func() {
 		if sc.alive {
 			sc.k.call(sc.plugin, fn)
 		}
-	})
+	}
 }
 
 // Invalidate asks for a frame, as after a change of what the window shows

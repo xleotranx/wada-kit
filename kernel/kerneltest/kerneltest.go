@@ -83,7 +83,7 @@ func Start(t testing.TB, cfg Config, plugins ...kernel.Factory) *Harness {
 }
 
 // Frames reports how many frames the kernel has asked for so far: one after
-// each posted closure but those of PostQuiet, and one for each Invalidate.
+// each ordinary post, explicit invalidation or quiet fallback.
 func (h *Harness) Frames() int { return int(h.frames.Load()) }
 
 // Work reports how many background jobs are queued.
