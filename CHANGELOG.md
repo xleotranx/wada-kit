@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.6.1 — 2026-12-25
+
+### Changed
+
+- Indirect Go dependencies refreshed (`github.com/ProtonMail/go-crypto` v1.5.2,
+  `github.com/cloudflare/circl` v1.6.5, `github.com/klauspost/compress` v1.21.0,
+  `github.com/ulikunitz/xz` v0.5.18, `golang.org/x/crypto` v0.62.0). MyGo
+  (`v0.11.1`), the public Go API, and the settings schema are unchanged.
+
+### Upgrade
+
+Run `go get github.com/xleotranx/wada-kit@v0.6.1` and `go mod tidy`. No code or
+settings changes are required.
+
 ## v0.6.0 — 2026-12-13
 
 ### Frame scheduling
